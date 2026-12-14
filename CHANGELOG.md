@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- Fix missing `IQueryBuilder` import in `LagerService` that caused stock creation with an initial quantity and stock movements to fail with an unexpected error.
+
 ## 0.2.3
 
 - Add additional GitHub Pages screenshots to the App Store metadata.
