@@ -15,6 +15,7 @@ use OCA\Lager\Db\SlotMapper;
 use OCA\Lager\Db\StockItem;
 use OCA\Lager\AppInfo\Application;
 use OCA\Lager\Db\StockItemMapper;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
 use OCP\IL10N;
