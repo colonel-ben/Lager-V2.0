@@ -46,6 +46,10 @@
 		"Create location": "Lagerort anlegen",
 		"Description": "Beschreibung",
 		"e.g. Cellar": "z. B. Keller",
+		"Create warehouse": "Lager anlegen",
+		"Really delete warehouse \"{name}\"?": "Lager \"{name}\" wirklich löschen?",
+		"Storage": "Lager",
+		"e.g. Hall 1": "z. B. Halle 1",
 		"Create cabinet": "Regal anlegen",
 		"Create slot": "Fach anlegen",
 		"Rename": "Umbenennen",
@@ -310,7 +314,7 @@
 		const row = el('div', 'tree-row');
 		if (type === 'slot') { row.dataset.slotId = String(node.id); }
 		const caret = el('span', 'caret');
-		const hasKids = (node.cabinets && node.cabinets.length > 0) || (node.slots && node.slots.length > 0);
+		const hasKids = (node.warehouses && node.warehouses.length > 0) || (node.cabinets && node.cabinets.length > 0) || (node.slots && node.slots.length > 0);
 		caret.textContent = hasKids ? '\u25B6' : '';
 		const label = el('span', 'tree-label', node.name);
 		const badge = el('span', 'badge', String(node.total_qty || 0));
@@ -325,6 +329,8 @@
 		});
 		const children = document.createElement('ul');
 		if (type === 'location') {
+			(node.warehouses || []).forEach(function (wh) { children.appendChild(buildBranch('warehouse', wh, key)); });
+		} else if (type === 'warehouse') {
 			(node.cabinets || []).forEach(function (cab) { children.appendChild(buildBranch('cabinet', cab, key)); });
 		} else if (type === 'cabinet') {
 			(node.slots || []).forEach(function (slot) { children.appendChild(buildBranch('slot', slot, key)); });
@@ -345,9 +351,13 @@
 	function buildActions(type, node) {
 		const wrap = el('span', 'row-actions');
 		if (type === 'location') {
-			wrap.appendChild(rowBtn('+', T('Create cabinet'), function () { addChildForm('cabinet', node, function (parent, values) { return api('POST', '/cabinet', { location_id: parent.id, name: values.name, description: values.description }); }); }));
+			wrap.appendChild(rowBtn('+', T('Create warehouse'), function () { addChildForm('warehouse', node, function (parent, values) { return api('POST', '/warehouse', { location_id: parent.id, name: values.name, description: values.description }); }); }));
 			wrap.appendChild(rowBtn('\u270E', T('Rename'), function () { renaming('location', node); }));
 			if (isAdmin) { wrap.appendChild(rowBtn('\u00D7', T('Delete'), function () { confirmAction(T('Really delete location "{name}"?', { name: node.name }), function () { return api('DELETE', '/location/' + node.id); }); })); }
+		} else if (type === 'warehouse') {
+			wrap.appendChild(rowBtn('+', T('Create cabinet'), function () { addChildForm('cabinet', node, function (parent, values) { return api('POST', '/cabinet', { warehouse_id: parent.id, name: values.name, description: values.description }); }); }));
+			wrap.appendChild(rowBtn('\u270E', T('Rename'), function () { renaming('warehouse', node); }));
+			if (isAdmin) { wrap.appendChild(rowBtn('\u00D7', T('Delete'), function () { confirmAction(T('Really delete warehouse "{name}"?', { name: node.name }), function () { return api('DELETE', '/warehouse/' + node.id); }); })); }
 		} else if (type === 'cabinet') {
 			wrap.appendChild(rowBtn('+', T('Create slot'), function () { addChildForm('slot', node, function (parent, values) { return api('POST', '/slot', { cabinet_id: parent.id, name: values.name, description: values.description }); }); }));
 			wrap.appendChild(rowBtn('\u270E', T('Rename'), function () { renaming('cabinet', node); }));
@@ -368,11 +378,12 @@
 	}
 
 	function addChildForm(childType, parent, submitFn) {
-		const names = { cabinet: T('Cabinet'), slot: T('Slot') };
+		const names = { warehouse: T('Storage'), cabinet: T('Cabinet'), slot: T('Slot') };
+		const placeholders = { warehouse: T('e.g. Hall 1'), cabinet: T('e.g. Cabinet A'), slot: T('e.g. Slot 1') };
 		openFormModal({
 			title: T('Create {type} in {parent}', { type: names[childType], parent: parent.name }),
 			fields: [
-				{ name: 'name', label: 'Name', required: true, placeholder: childType === 'cabinet' ? T('e.g. Cabinet A') : T('e.g. Slot 1') },
+				{ name: 'name', label: 'Name', required: true, placeholder: placeholders[childType] || '' },
 				{ name: 'description', label: T('Description'), placeholder: 'optional' },
 			],
 			onSubmit: function (values) {
@@ -392,7 +403,7 @@
 				{ name: 'description', label: T('Description'), value: node.description || '' },
 			],
 			onSubmit: function (values) {
-				const path = type === 'location' ? '/location/' : type === 'cabinet' ? '/cabinet/' : '/slot/';
+				const path = type === 'location' ? '/location/' : type === 'warehouse' ? '/warehouse/' : type === 'cabinet' ? '/cabinet/' : '/slot/';
 				return api('PUT', path + node.id, values).then(loadTree);
 			},
 		});
@@ -577,7 +588,7 @@
 					api('GET', '/tree').then(function (locations) {
 						renderTree(locations);
 						const found = findSlot(locations, item.slot_id);
-						if (found) { expanded.add(found.loc._key); expanded.add(found.cab._key); selectSlot(found.slot); }
+						if (found) { expanded.add(found.loc._key); expanded.add(found.wh._key); expanded.add(found.cab._key); selectSlot(found.slot); }
 					});
 				});
 				box.appendChild(div);
@@ -588,12 +599,15 @@
 	function hideSearchResults() { const b = document.getElementById('lager-search-results'); b.classList.add('hidden'); b.innerHTML = ''; }
 	function findSlot(locations, slotId) {
 		for (const loc of locations) {
-			for (const cab of (loc.cabinets || [])) {
-				for (const slot of (cab.slots || [])) {
-					if (slot.id === slotId) {
-						loc._key = keyFor(null, 'location', loc);
-						cab._key = keyFor(loc._key, 'cabinet', cab);
-						return { loc, cab, slot };
+			for (const wh of (loc.warehouses || [])) {
+				for (const cab of (wh.cabinets || [])) {
+					for (const slot of (cab.slots || [])) {
+						if (slot.id === slotId) {
+							loc._key = keyFor(null, 'location', loc);
+							wh._key = keyFor(loc._key, 'warehouse', wh);
+							cab._key = keyFor(wh._key, 'cabinet', cab);
+							return { loc, wh, cab, slot };
+						}
 					}
 				}
 			}
@@ -1710,7 +1724,7 @@
 				api('GET', '/tree').then(function (locations) {
 					renderTree(locations);
 					const foundSlot = findSlot(locations, item.slot_id);
-					if (foundSlot) { expanded.add(foundSlot.loc._key); expanded.add(foundSlot.cab._key); selectSlot(foundSlot.slot); }
+					if (foundSlot) { expanded.add(foundSlot.loc._key); expanded.add(foundSlot.wh._key); expanded.add(foundSlot.cab._key); selectSlot(foundSlot.slot); }
 				});
 			});
 			actions.appendChild(againBtn);
@@ -1822,7 +1836,8 @@
 				artTd.appendChild(document.createTextNode(item.article));
 				tr.appendChild(artTd);
 				tr.appendChild(el('td', 'qty', String(item.quantity)));
-				tr.appendChild(el('td', null, item.location_name + ' / ' + item.cabinet_name + ' / ' + item.slot_name));
+				const pathParts = [item.location_name, item.warehouse_name, item.cabinet_name, item.slot_name].filter(Boolean);
+				tr.appendChild(el('td', null, pathParts.join(' / ')));
 				tr.appendChild(el('td', null, item.user || ''));
 				tbody.appendChild(tr);
 			});

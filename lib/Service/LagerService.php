@@ -15,6 +15,8 @@ use OCA\Lager\Db\SlotMapper;
 use OCA\Lager\Db\StockItem;
 use OCA\Lager\AppInfo\Application;
 use OCA\Lager\Db\StockItemMapper;
+use OCA\Lager\Db\Warehouse;
+use OCA\Lager\Db\WarehouseMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
@@ -27,6 +29,7 @@ class LagerService {
 	public function __construct(
 		private IDBConnection $db,
 		private LocationMapper $locationMapper,
+		private WarehouseMapper $warehouseMapper,
 		private CabinetMapper $cabinetMapper,
 		private SlotMapper $slotMapper,
 		private StockItemMapper $stockMapper,
@@ -46,6 +49,7 @@ class LagerService {
 	 */
 	public function getTree(): array {
 		$locations = $this->locationMapper->findAll();
+		$warehouses = $this->warehouseMapper->findAll();
 		$cabinets = $this->cabinetMapper->findAll();
 		$slots = $this->slotMapper->findAll();
 		$stocks = $this->stockMapper->findAll();
@@ -64,30 +68,38 @@ class LagerService {
 			$slotsByCabinet[$cabId][] = $slotArr;
 		}
 
-		$cabinetsByLocation = [];
+		$cabinetsByWarehouse = [];
 		foreach ($cabinets as $cabinet) {
-			$locId = (int)$cabinet->getLocationId();
+			$whId = (int)$cabinet->getWarehouseId();
 			$cabId = (int)$cabinet->getId();
 			$cabArr = $cabinet->jsonSerialize();
 			$cabArr['slots'] = $slotsByCabinet[$cabId] ?? [];
 			$cabTotal = 0;
 			foreach ($cabArr['slots'] as $s) { $cabTotal += (int)$s['total_qty']; }
 			$cabArr['total_qty'] = $cabTotal;
-			$cabinetsByLocation[$locId][] = $cabArr;
+			$cabinetsByWarehouse[$whId][] = $cabArr;
+		}
+
+		$warehousesByLocation = [];
+		foreach ($warehouses as $warehouse) {
+			$locId = (int)$warehouse->getLocationId();
+			$whId = (int)$warehouse->getId();
+			$whArr = $warehouse->jsonSerialize();
+			$whArr['cabinets'] = $cabinetsByWarehouse[$whId] ?? [];
+			$whTotal = 0;
+			foreach ($whArr['cabinets'] as $cabArr) { $whTotal += (int)$cabArr['total_qty']; }
+			$whArr['total_qty'] = $whTotal;
+			$warehousesByLocation[$locId][] = $whArr;
 		}
 
 		$result = [];
 		foreach ($locations as $location) {
 			$locId = (int)$location->getId();
 			$locArr = $location->jsonSerialize();
-			$cabArrs = $cabinetsByLocation[$locId] ?? [];
+			$whArrs = $warehousesByLocation[$locId] ?? [];
 			$totalQty = 0;
-			foreach ($cabArrs as $cabArr) {
-				foreach ($cabArr['slots'] as $slotArr) {
-					$totalQty += $slotArr['total_qty'];
-				}
-			}
-			$locArr['cabinets'] = $cabArrs;
+			foreach ($whArrs as $whArr) { $totalQty += (int)$whArr['total_qty']; }
+			$locArr['warehouses'] = $whArrs;
 			$locArr['total_qty'] = $totalQty;
 			$result[] = $locArr;
 		}
@@ -106,9 +118,10 @@ class LagerService {
 	public function getSlot(int $id): array {
 		$slot = $this->slotMapper->find($id);
 		$cabinet = $this->cabinetMapper->find((int)$slot->getCabinetId());
-		$location = $this->locationMapper->find((int)$cabinet->getLocationId());
+		$warehouse = $this->warehouseMapper->find((int)$cabinet->getWarehouseId());
+		$location = $this->locationMapper->find((int)$warehouse->getLocationId());
 		$arr = $slot->jsonSerialize();
-		$arr['path'] = trim($location->getName() . ' / ' . $cabinet->getName() . ' / ' . $slot->getName(), ' /');
+		$arr['path'] = trim($location->getName() . ' / ' . $warehouse->getName() . ' / ' . $cabinet->getName() . ' / ' . $slot->getName(), ' /');
 		return $arr;
 	}
 
@@ -154,8 +167,8 @@ class LagerService {
 		$this->db->beginTransaction();
 		try {
 			$location = $this->locationMapper->find($id);
-			foreach ($this->cabinetMapper->findByLocation($id) as $cabinet) {
-				$this->deleteCabinetInTransaction((int)$cabinet->getId());
+			foreach ($this->warehouseMapper->findByLocation($id) as $warehouse) {
+				$this->deleteWarehouseInTransaction((int)$warehouse->getId());
 			}
 			$this->locationMapper->delete($location);
 			$this->db->commit();
@@ -165,11 +178,36 @@ class LagerService {
 		}
 	}
 
-	public function createCabinet(int $locationId, string $name, ?string $description): array {
-		$location = $this->locationMapper->find($locationId);
+	public function createWarehouse(int $locationId, string $name, ?string $description): array {
+		$this->locationMapper->find($locationId);
+		$wh = new Warehouse();
+		$wh->setLocationId($locationId);
+		$wh->setName($this->normalizeName($name, 'Name'));
+		$wh->setDescription($this->normalizeDescription($description));
+		$wh->setCreatedAt(time());
+		return $this->warehouseMapper->insert($wh)->jsonSerialize();
+	}
+	public function updateWarehouse(int $id, ?string $name, ?string $description): array {
+		$wh = $this->warehouseMapper->find($id);
+		if ($name !== null) { $wh->setName($this->normalizeName($name, 'Name')); }
+		if ($description !== null) { $wh->setDescription($this->normalizeDescription($description)); }
+		return $this->warehouseMapper->update($wh)->jsonSerialize();
+	}
+	public function deleteWarehouse(int $id): void {
+		$this->db->beginTransaction();
+		try { $this->deleteWarehouseInTransaction($id); $this->db->commit(); } catch (\Throwable $e) { $this->db->rollBack(); throw $e; }
+	}
+	private function deleteWarehouseInTransaction(int $id): void {
+		$wh = $this->warehouseMapper->find($id);
+		foreach ($this->cabinetMapper->findByWarehouse($id) as $cab) { $this->deleteCabinetInTransaction((int)$cab->getId()); }
+		$this->warehouseMapper->delete($wh);
+	}
+	public function createCabinet(int $warehouseId, string $name, ?string $description): array {
+		$wh = $this->warehouseMapper->find($warehouseId);
 		$name = $this->normalizeName($name, 'Name');
 		$cabinet = new Cabinet();
-		$cabinet->setLocationId($locationId);
+		$cabinet->setLocationId((int)$wh->getLocationId());
+		$cabinet->setWarehouseId($warehouseId);
 		$cabinet->setName($name);
 		$cabinet->setDescription($this->normalizeDescription($description));
 		$cabinet->setCreatedAt(time());
@@ -414,10 +452,11 @@ class LagerService {
 		foreach ($rows as $stock) {
 			$slot = $this->slotMapper->find((int)$stock->getSlotId());
 			$cabinet = $this->cabinetMapper->find((int)$slot->getCabinetId());
-			$location = $this->locationMapper->find((int)$cabinet->getLocationId());
+			$warehouse = $this->warehouseMapper->find((int)$cabinet->getWarehouseId());
+		$location = $this->locationMapper->find((int)$warehouse->getLocationId());
 			$stockArr = $stock->jsonSerialize();
 			$stockArr['slot_id'] = (int)$slot->getId();
-			$stockArr['slot_path'] = $location->getName() . ' / ' . $cabinet->getName() . ' / ' . $slot->getName();
+			$stockArr['slot_path'] = $location->getName() . ' / ' . $warehouse->getName() . ' / ' . $cabinet->getName() . ' / ' . $slot->getName();
 			$result[] = $stockArr;
 		}
 		return $result;
@@ -435,7 +474,8 @@ class LagerService {
 		$now = time();
 		$slot = $this->slotMapper->find((int)$stock->getSlotId());
 		$cabinet = $this->cabinetMapper->find((int)$slot->getCabinetId());
-		$location = $this->locationMapper->find((int)$cabinet->getLocationId());
+		$warehouse = $this->warehouseMapper->find((int)$cabinet->getWarehouseId());
+		$location = $this->locationMapper->find((int)$warehouse->getLocationId());
 		$user = $this->userSession->getUser();
 
 		$this->db->beginTransaction();
@@ -448,6 +488,7 @@ class LagerService {
 			$movement->setSlotId((int)$slot->getId());
 			$movement->setArticle($stock->getArticle());
 			$movement->setLocationName($location->getName());
+			$movement->setWarehouseName($warehouse->getName());
 			$movement->setCabinetName($cabinet->getName());
 			$movement->setSlotName($slot->getName());
 			$movement->setType($type);
@@ -512,7 +553,8 @@ class LagerService {
 		$slotId = (int)$stock['slot_id'];
 		$slot = $this->slotMapper->find($slotId);
 		$cabinet = $this->cabinetMapper->find((int)$slot->getCabinetId());
-		$location = $this->locationMapper->find((int)$cabinet->getLocationId());
+		$warehouse = $this->warehouseMapper->find((int)$cabinet->getWarehouseId());
+		$location = $this->locationMapper->find((int)$warehouse->getLocationId());
 		return [
 			'id' => (int)$stock['id'],
 			'article' => $stock['article'],
@@ -520,7 +562,7 @@ class LagerService {
 			'quantity' => (int)$stock['quantity'],
 			'ean' => $stock['ean'] ?? null,
 			'slot_id' => $slotId,
-			'slot_path' => $location->getName() . ' / ' . $cabinet->getName() . ' / ' . $slot->getName(),
+			'slot_path' => $location->getName() . ' / ' . $warehouse->getName() . ' / ' . $cabinet->getName() . ' / ' . $slot->getName(),
 		];
 	}
 

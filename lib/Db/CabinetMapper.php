@@ -30,11 +30,11 @@ class CabinetMapper extends BaseMapper {
 	/**
 	 * @return Cabinet[]
 	 */
-	public function findByLocation(int $locationId): array {
+	public function findByWarehouse(int $warehouseId): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
-			->where($qb->expr()->eq('location_id', $qb->createNamedParameter($locationId, IQueryBuilder::PARAM_INT)))
+			->where($qb->expr()->eq('warehouse_id', $qb->createNamedParameter($warehouseId, IQueryBuilder::PARAM_INT)))
 			->orderBy('name', 'ASC');
 		return $this->findEntities($qb);
 	}

@@ -36,6 +36,7 @@ class Movement extends Entity implements JsonSerializable {
 	protected ?int $slotId = null;
 	protected string $article = '';
 	protected string $locationName = '';
+	protected string $warehouseName = '';
 	protected string $cabinetName = '';
 	protected string $slotName = '';
 	protected string $type = '';
@@ -51,6 +52,7 @@ class Movement extends Entity implements JsonSerializable {
 			'slot_id' => $this->slotId,
 			'article' => $this->article,
 			'location_name' => $this->locationName,
+			'warehouse_name' => $this->warehouseName,
 			'cabinet_name' => $this->cabinetName,
 			'slot_name' => $this->slotName,
 			'type' => $this->type,

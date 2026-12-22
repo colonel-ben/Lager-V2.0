@@ -85,9 +85,20 @@ class ApiController extends Controller {
 	}
 
 	#[NoAdminRequired]
-	public function createCabinet(int $location_id, string $name, ?string $description = null): JSONResponse {
-		return $this->handle(function () use ($location_id, $name, $description): array {
-			return $this->service->createCabinet($location_id, $name, $description);
+	public function createWarehouse(int $location_id, string $name, ?string $description = null): JSONResponse {
+		return $this->handle(fn(): array => $this->service->createWarehouse($location_id, $name, $description));
+	}
+	#[NoAdminRequired]
+	public function updateWarehouse(int $id, ?string $name = null, ?string $description = null): JSONResponse {
+		return $this->handle(fn(): array => $this->service->updateWarehouse($id, $name, $description));
+	}
+	public function deleteWarehouse(int $id): JSONResponse {
+		return $this->handle(function () use ($id): array { $this->service->deleteWarehouse($id); return ['ok' => true]; });
+	}
+	#[NoAdminRequired]
+	public function createCabinet(int $warehouse_id, string $name, ?string $description = null): JSONResponse {
+		return $this->handle(function () use ($warehouse_id, $name, $description): array {
+			return $this->service->createCabinet($warehouse_id, $name, $description);
 		});
 	}
 
