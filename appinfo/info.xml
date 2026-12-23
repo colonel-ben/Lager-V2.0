@@ -53,7 +53,7 @@ Das Löschen von Lagerorten, Regalen, Fächern und Artikeln ist ausschließlich 
 	<navigations>
 		<navigation>
 			<name>Lagerverwaltung</name>
-			<route>lager.page.pwa</route>
+			<route>lager.page.main</route>
 			<order>10</order>
 		</navigation>
 	</navigations>
