@@ -2072,3 +2072,10 @@
 		init();
 	}
 })();
+
+if ('serviceWorker' in navigator && window.location.pathname.endsWith('/apps/lager/app')) {
+        window.addEventListener('load', () => {
+                const base = window.location.pathname.includes('/index.php/') ? '/index.php/apps/lager/' : '/apps/lager/';
+                navigator.serviceWorker.register(base + 'pwa-sw.js', { scope: base }).catch(() => {});
+        });
+}

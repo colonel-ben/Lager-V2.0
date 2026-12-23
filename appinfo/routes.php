@@ -6,6 +6,9 @@ return [
 	'routes' => [
 		['name' => 'page#redirect', 'url' => '/', 'verb' => 'GET'],
 		['name' => 'page#main', 'url' => '/page/main', 'verb' => 'GET'],
+                ['name' => 'page#pwa', 'url' => '/app', 'verb' => 'GET'],
+                ['name' => 'page#pwaManifest', 'url' => '/pwa-manifest.json', 'verb' => 'GET'],
+                ['name' => 'page#pwaSw', 'url' => '/pwa-sw.js', 'verb' => 'GET'],
 		['name' => 'api#tree', 'url' => '/api/tree', 'verb' => 'GET'],
 		['name' => 'api#stockBySlot', 'url' => '/api/stock/slot/{slot_id}', 'verb' => 'GET'],
 		['name' => 'api#history', 'url' => '/api/movement/history', 'verb' => 'GET'],
