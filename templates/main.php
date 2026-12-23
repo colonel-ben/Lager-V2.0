@@ -17,7 +17,7 @@ Util::addStyle('lager', 'lager');
 <div id="app-content" class="app-lager" data-is-admin="<?php p($_['isAdmin'] ? '1' : '0'); ?>">
 	<header class="lager-header">
 		<h1>
-			<img class="app-icon" src="<?php p(image_path('lager', 'app-dark.svg')); ?>" alt=""/>
+			<img class="app-icon" src="<?php p(image_path('lager', 'pwa-192.png')); ?>" alt=""/>
 			<?php p($l->t('Warehouse')); ?>
 		</h1>
 		<div class="search-box">
