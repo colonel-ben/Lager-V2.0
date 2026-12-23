@@ -25,7 +25,7 @@ Util::addStyle('lager', 'lager');
 			<input type="search" id="lager-search" placeholder="<?php p($l->t('Search article or EAN …')); ?>" autocomplete="off"/>
 			<div id="lager-search-results" class="search-results hidden"></div>
 			<button id="lager-history-btn" class="btn primary" type="button"><?php p($l->t('History')); ?></button>
-			<a href="<?php p(\OC::$server->getURLGenerator()->linkToRoute('lager.page.pwa')); ?>" class="btn" title="Vollbild-App öffnen zum Installieren">📱 App-Modus</a>
+			<a href="<?php p((str_contains($_SERVER['REQUEST_URI'] ?? '', '/index.php/') ? '/index.php' : '') . '/apps/lager/app'); ?>" class="btn" title="Vollbild-App öffnen zum Installieren">📱 App-Modus</a>
 		</div>
 	</header>
 
