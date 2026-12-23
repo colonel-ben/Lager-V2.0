@@ -48,7 +48,7 @@ class PageController extends Controller {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function redirect(): RedirectResponse {
-		return new RedirectResponse($this->urlGenerator->linkToRoute('lager_page_main'));
+		return new RedirectResponse($this->urlGenerator->linkToRoute('lager.page.pwa'));
 	}
 
 	private function isAdmin(): bool {
